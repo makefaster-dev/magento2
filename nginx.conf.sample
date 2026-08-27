@@ -121,6 +121,16 @@ location /static/ {
         add_header Cache-Control "public, max-age=31536000, immutable";
         add_header X-Frame-Options "SAMEORIGIN";
 
+        # Serve precompressed siblings (asset.js.gz / asset.js.br) when they
+        # exist, instead of compressing on every request. Generate them after
+        # setup:static-content:deploy, e.g.:
+        #   find pub/static -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.json' -o -name '*.html' \) \
+        #     -size +1k -exec gzip -9kf {} \; -exec brotli -f {} \;
+        # brotli_static requires the ngx_brotli module; leave it commented out
+        # when the module is not built into your nginx.
+        gzip_static on;
+        brotli_static on;
+
         if (!-f $request_filename) {
             rewrite ^/static/(version\d*/)?(.*)$ /static.php?resource=$2 last;
         }
