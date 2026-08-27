@@ -17,6 +17,12 @@ use Magento\Framework\Stdlib\CookieDisablerInterface;
 class Kernel
 {
     /**
+     * How long, in seconds, a browser may reuse a full-page-cacheable response
+     * without revalidating.
+     */
+    private const BROWSER_CACHE_TTL = 60;
+
+    /**
      * @var \Magento\PageCache\Model\Cache\Type
      *
      * @deprecated 100.1.0
@@ -158,7 +164,13 @@ class Kernel
             && preg_match('/public.*s-maxage=(\d+)/', $cacheControlHeader->getFieldValue(), $matches)
         ) {
             $maxAge = (int) $matches[1];
-            $response->setNoCacheHeaders();
+            // Pages that are safe to store in the full page cache are, by the
+            // same argument, safe for the visitor's browser to reuse for a
+            // short window: personalization is delivered separately as private
+            // content. A short private freshness window lets repeat views skip
+            // the server round trip entirely without letting shared proxies
+            // cache the page or letting a stale copy live long.
+            $response->setPrivateHeaders(min(self::BROWSER_CACHE_TTL, $maxAge ?: self::BROWSER_CACHE_TTL));
             if (($response->getHttpResponseCode() == 200 || $response->getHttpResponseCode() == 404)
                 && !$response instanceof NotCacheableInterface
                 && ($this->request->isGet() || $this->request->isHead())
